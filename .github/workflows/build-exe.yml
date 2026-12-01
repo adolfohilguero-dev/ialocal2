@@ -1,0 +1,39 @@
+name: Compilar EXE IA Local Offline
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+
+    steps:
+      - name: Descargar codigo del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install --only-binary=:all: llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+          pip install pyinstaller
+
+      - name: Buscar app.py y compilar EXE
+        shell: pwsh
+        run: |
+          $appFile = Get-ChildItem -Recurse -Filter "app.py" | Select-Object -First 1
+          if (-not $appFile) { throw "No se encontro app.py en el repositorio" }
+          pyinstaller --noconfirm --onefile --windowed --name "IA-Local-Offline" --collect-all llama_cpp $appFile.FullName
+
+      - name: Subir EXE como Artefacto descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: IA-Local-Offline-Windows
+          path: dist/IA-Local-Offline.exe
+          retention-days: 30
